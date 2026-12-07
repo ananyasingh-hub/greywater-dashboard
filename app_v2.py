@@ -1,331 +1,174 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime
 
 import streamlit as st
-import pandas as pd
-import re
-from pathlib import Path
+
+from greywater_prediction import NUMERIC_FIELDS, predict_greywater
 
 st.set_page_config(
     page_title="Greywater Management System",
     page_icon="💧",
-    layout="wide"
+    layout="wide",
 )
 
-# ---------------- DESIGN ----------------
-st.markdown("""
-<style>
-.stApp {
-    background-color: #F3F8FC;
+FIELD_GROUPS = {
+    "Basic water characteristics": [
+        ("ph", "pH", "pH"),
+        ("conductivity_us_cm", "Electrical conductivity", "µS/cm"),
+        ("turbidity_fnu", "Turbidity", "FNU"),
+        ("tss_mg_l", "Total suspended solids (TSS)", "mg/L"),
+    ],
+    "Nutrients and organic matter": [
+        ("tn_mg_l", "Total nitrogen", "mg/L"),
+        ("nh4_4_mg_l", "Ammoniacal nitrogen", "mg/L"),
+        ("no23_n_mg_l", "Nitrate + nitrite nitrogen", "mg/L"),
+        ("tp_mg_l", "Total phosphorus", "mg/L"),
+        ("disp_mg_l", "Dissolved inorganic phosphorus", "mg/L"),
+        ("bod7_mg_l", "BOD7", "mg/L"),
+        ("cod_mg_l", "Chemical oxygen demand (COD)", "mg/L"),
+        ("toc_mg_l", "Total organic carbon (TOC)", "mg/L"),
+        ("doc_mg_l", "Dissolved organic carbon (DOC)", "mg/L"),
+    ],
+    "Salts and household chemicals": [
+        ("na_mg_l", "Sodium", "mg/L"),
+        ("cl_mg_l", "Chloride", "mg/L"),
+        ("surfactants_mg_l", "Surfactants", "mg/L"),
+    ],
+    "Microbiological measurements": [
+        ("e_coli_cfu_100_ml", "E. coli", "CFU/100 mL"),
+        ("enterococci_cfu_100_ml", "Enterococci", "CFU/100 mL"),
+    ],
 }
-h1, h2, h3 {
-    color: #123B5D;
+
+DISPLAY_NAMES = {
+    "WHO_unrestricted_irrigation_Ecoli_screen": "WHO unrestricted irrigation E. coli screen",
+    "WHO_restricted_irrigation_Ecoli_screen": "WHO restricted irrigation E. coli screen",
+    "Above_WHO_restricted_irrigation_Ecoli_value": "Above WHO restricted irrigation E. coli value",
+    "Not_assessable_missing_E_coli_measurement": "Not assessable — E. coli measurement missing",
 }
-[data-testid="stMetric"] {
-    background-color: white;
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid #DCE8F0;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# ---------------- LOAD DATA ----------------
-@st.cache_data
-def load_data():
-    file_path = Path(__file__).parent / "greywater_ml_features.csv"
-
-    if file_path.exists():
-        return pd.read_csv(file_path)
-
-    return None
-
-df = load_data()
-
-# ---------------- SIDEBAR ----------------
-st.sidebar.title("💧 Greywater System")
-st.sidebar.caption("Water Quality & Reuse Monitoring")
-
-page = st.sidebar.radio(
-    "Navigation",
-    ["Home", "Water Quality Input", "Predictions", "Analytics", "About"]
-)
-
-# ---------------- HOME ----------------
-
-if page == "Home":
-
-    st.title("💧 Greywater Management System")
-    st.subheader("Smart Water Quality Monitoring & Reuse")
-
-    st.success(
-        "A greywater monitoring and assessment tool "
-        "designed for water inspectors and monitoring personnel."
-        )
-
-    st.write("""
-    Welcome to the Greywater Management Dashboard!
-
-    This system assists water inspectors and monitoring
-    personnel in analysing greywater quality using
-    machine learning and assessing its potential suitability
-    for different reuse purposes.
-    """)
-
-    st.divider()
-
-    st.header("Our Project Objectives")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        st.info(
-            "💧 **Water Quality Analysis**\n\n"
-            "Study important greywater quality parameters."
-        )
-
-    with col2:
-        st.info(
-            "🤖 **Machine Learning**\n\n"
-            "Predict water quality categories using ML."
-        )
-
-    with col3:
-        st.info(
-            "♻️ **Reuse Assessment**\n\n"
-            "Evaluate potential suitability for reuse."
-        )
-
-    st.divider()
-
-    st.header("How the System Works")
-
-    st.markdown("""
-    **Step 1 — Input:** Enter greywater sample information
-    and quality measurements.
-
-    **Step 2 — Analysis:** Examine the water-quality data.
-
-    **Step 3 — Prediction:** Generate water-quality
-    category predictions using machine learning.
-
-    **Step 4 — Assessment:** Evaluate potential reuse suitability.
-    """)
-
-    st.divider()
-
-    st.caption(
-        "Greywater Management System | Machine Learning "
-        "Based Water Quality Analysis"
-    )
 
 
-# ---------------- INPUT ----------------
-
-elif page == "Water Quality Input":
-
-    st.title("Water Quality Input")
-    st.write("Enter sample information.")
-
-    st.info(
-        "The final measurement fields will be added after "
-        "the ML team confirms the selected model features and units."
-    )
-
-    with st.form("water_quality_form"):
-
-        sample_id = st.text_input(
-            "Sample ID",
-            placeholder="GW-001",
-            help="Format: GW- followed by 3 digits (e.g., GW-001)."
-        )
-
-        water_source = st.selectbox(
-            "Water Source",
-            [
-                "Select source",
-                "Bathroom",
-                "Laundry",
-                "Kitchen",
-                "Mixed greywater"
-            ]
-        )
-
-        submitted = st.form_submit_button(
-            "Submit Sample"
-        )
-
-    if submitted:
-        if not sample_id.strip():
-            st.error("Please enter a Sample ID.")
-
-        elif not re.fullmatch(r"GW-\d{3}", sample_id.strip()):
-            st.error("Invalid Sample ID. Use the format GW-001.")
-
-        elif water_source == "Select source":
-            st.error("Please select a Water Source.")
-
-        else:
-            st.session_state["sample_id"] = sample_id.strip()
-            st.session_state["water_source"] = water_source
-
-            st.success("Sample information submitted successfully!")
-
-            st.write("**Sample ID:**", sample_id)
-            st.write("**Water Source:**", water_source)
-
-    st.warning(
-        "Final water-quality parameters are awaiting model confirmation."
-    )
+def readable(value: str) -> str:
+    return DISPLAY_NAMES.get(value, value.replace("_", " ").capitalize())
 
 
-# ---------------- PREDICTIONS ----------------
-
-elif page == "Predictions":
-
-    st.title("Machine Learning Predictions")
-    st.write(
-        "View the predicted water quality and possible reuse "
-        "applications of your greywater sample."
-    )
-
-    st.divider()
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("💧 Water Quality Category")
-        st.info("⏳ Awaiting ML model integration")
-        st.markdown("**Expected output:**")
-        st.write("Water quality classification")
-
-    with col2:
-        st.subheader("♻️ Reuse Suitability")
-        st.info("⏳ Awaiting ML model integration")
-        st.markdown("**Expected output:**")
-        st.write("Recommended reuse suitability")
-
-    if "sample_id" in st.session_state:
-        st.subheader("Current Sample")
-        st.write("**Sample ID:**", st.session_state["sample_id"])
-        st.write("**Water Source:**", st.session_state["water_source"])
+def show_list(title: str, values: list[str]) -> None:
+    st.markdown(f"**{title}**")
+    if values:
+        for item in values:
+            st.write(f"- {item.replace('_', ' ')}")
     else:
-        st.info("No sample has been submitted yet.")
+        st.write("None reported by this screen.")
 
-    st.divider()
 
-    st.subheader("Prediction Information")
+st.title("💧 Greywater Management System")
+st.caption("Water-quality screening dashboard · Enter laboratory measurements to generate screening results")
 
+with st.container(border=True):
+    st.subheader("About this tool")
     st.write(
-        "Once the trained ML model is connected, this page "
-        "will display predictions based on the submitted "
-        "water-quality measurements."
+        "Enter the measurements available for a greywater sample. Leave unavailable values blank. "
+        "The application runs the supplied E. coli classification model and separate rule-based screens."
     )
-
     st.warning(
-        "ML predictions are estimates, not a guarantee of safe reuse. "
-        "Applicable standards and laboratory testing must also be considered."
+        "This is a preliminary screening tool, not a laboratory, public-health, engineering, "
+        "or regulatory approval. A passing screen does not prove water is safe for any use. "
+        "The drinking-water result must never be interpreted as permission to drink the sample."
     )
 
+st.header("1. Enter sample measurements")
+st.caption("All measurements are optional at input. Some results will be marked not assessable when required values are missing.")
 
-
-# ---------------- ANALYTICS ----------------
-elif page == "Analytics":
-
-    st.title("📊 Water Quality Analytics")
-    st.write("Explore the greywater dataset.")
-
-    if df is None:
-        st.error(
-            "Dataset not found. Check that "
-            "greywater_ml_features.csv is in the repository root."
-        )
-
-    else:
-        st.success("Dataset loaded successfully!")
-
-        total_rows = len(df)
-        total_columns = len(df.columns)
-        numeric_columns = df.select_dtypes(include="number").columns.tolist()
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Total Records", total_rows)
-        col2.metric("Total Parameters", total_columns)
-        col3.metric("Numerical Parameters", len(numeric_columns))
-
-        st.divider()
-
-        
-
-        st.divider()
-
-        st.subheader("Missing Values")
-        missing = df.isnull().sum()
-        missing = missing[missing > 0]
-
-        if missing.empty:
-            st.success("No missing values found.")
-        else:
-            st.bar_chart(missing)
-
-        st.divider()
-
-        st.subheader("Parameter Distribution")
-
-        if numeric_columns:
-            selected_column = st.selectbox(
-                "Choose a water-quality parameter",
-                numeric_columns
-            )
-
-            values = pd.to_numeric(
-                df[selected_column], errors="coerce"
-            ).dropna()
-
-            if len(values) > 0:
-                st.write(f"Distribution of {selected_column}")
-
-                if values.nunique() > 1:
-                    bins = pd.cut(values, bins=10)
-                    distribution = bins.value_counts().sort_index()
-                    distribution.index = distribution.index.astype(str)
-                    st.bar_chart(distribution)
-                else:
-                    st.info("This parameter has only one distinct value.")
-
-                st.subheader("Statistical Summary")
-                st.dataframe(
-                    values.describe().to_frame("Value"),
-                    use_container_width=True
+with st.form("greywater_sample_form"):
+    sample: dict[str, str | None] = {}
+    for group_name, fields in FIELD_GROUPS.items():
+        st.subheader(group_name)
+        cols = st.columns(2)
+        for index, (key, label, unit) in enumerate(fields):
+            with cols[index % 2]:
+                sample[key] = st.text_input(
+                    f"{label} ({unit})",
+                    placeholder="Leave blank if unavailable",
+                    key=f"input_{key}",
+                    help=f"Enter the measured {label} value. Use a number only.",
                 )
-            else:
-                st.warning("No numerical values available for this parameter.")
+    submitted = st.form_submit_button("Analyse greywater sample", type="primary", use_container_width=True)
 
-        else:
-            st.warning("No numerical columns were found in the dataset.")
+if submitted:
+    try:
+        result = predict_greywater(sample)
+        st.session_state["latest_greywater_result"] = {
+            "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "inputs": sample,
+            "results": result,
+        }
+    except (ValueError, FileNotFoundError, ImportError) as exc:
+        st.error(f"Could not analyse this sample: {exc}")
+    except Exception as exc:
+        st.error(f"Unexpected prediction error: {exc}")
+        st.exception(exc)
 
-# ---------------- ABOUT ----------------
-elif page == "About":
-
-    st.title("About the Project")
-
-    st.subheader("Greywater Management System")
-
-    st.write("""
-    Greywater is wastewater generated from sources such as
-    bathrooms, laundry and wash basins.
-
-    This academic project explores the use of machine learning
-    to analyse greywater quality and assess its potential for reuse.
-    """)
-
-    st.subheader("Project Objectives")
-
-    st.markdown("""
-    - Monitor greywater quality.
-    - Classify water quality using machine learning.
-    - Assess suitability for reuse.
-    - Support better water management decisions.
-    """)
-
+record = st.session_state.get("latest_greywater_result")
+if record:
+    result = record["results"]
     st.divider()
-    st.caption("Developed as an academic group project.")
+    st.header("2. Screening results")
+    st.caption(f"Analysis generated: {record['created_at']}")
+
+    st.subheader("Irrigation — E. coli model output")
+    st.info(readable(result["irrigation_screen"]))
+    st.caption(result["irrigation_scope"])
+
+    st.subheader("Other reuse screens")
+    left, right = st.columns(2)
+    with left:
+        st.markdown("#### Toilet flushing")
+        status = result["toilet_flushing_screen"]
+        if status.startswith("Fails"):
+            st.error(readable(status))
+        else:
+            st.warning(readable(status))
+        show_list("Failed measured checks", result["toilet_screen_failed_parameters"])
+        show_list("Missing measurements / validations", result["toilet_screen_missing_parameters"])
+    with right:
+        st.markdown("#### Laundry reuse")
+        status = result["laundry_reuse_screen"]
+        if status.startswith("Fails"):
+            st.error(readable(status))
+        elif status.startswith("Passes"):
+            st.success(readable(status))
+        else:
+            st.warning(readable(status))
+        show_list("Failed available checks", result["laundry_screen_failed_parameters"])
+        show_list("Missing measurements / validations", result["laundry_screen_missing_parameters"])
+
+    st.subheader("Drinking-water screen")
+    drinking = result["drinking_water_screen"]
+    if drinking.startswith("Fails"):
+        st.error(readable(drinking))
+    else:
+        st.warning(readable(drinking))
+    st.write(result["drinking_water_message"])
+
+    st.error(result["warning"])
+    export_data = {
+        "generated_at": record["created_at"],
+        "inputs": record["inputs"],
+        "results": result,
+    }
+    st.download_button(
+        "Download this analysis (JSON)",
+        data=json.dumps(export_data, indent=2),
+        file_name="greywater_analysis.json",
+        mime="application/json",
+        use_container_width=True,
+    )
+
+st.divider()
+st.caption(
+    "Model scope: the trained classifier uses E. coli concentration as its only feature. "
+    "Toilet-flushing and laundry outputs are rule-based screens; drinking-water output is a conservative E. coli screen. "
+    "Do not use this application as a substitute for complete testing and expert assessment."
+)
