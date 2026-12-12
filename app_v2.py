@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import re
 from pathlib import Path
+from greywater_prediction import predict_greywater
 
 st.set_page_config(
     page_title="Greywater Management System",
@@ -37,6 +38,7 @@ def load_data():
 
     return None
 
+
 df = load_data()
 
 # ---------------- SIDEBAR ----------------
@@ -49,16 +51,14 @@ page = st.sidebar.radio(
 )
 
 # ---------------- HOME ----------------
-
 if page == "Home":
-
     st.title("💧 Greywater Management System")
     st.subheader("Smart Water Quality Monitoring & Reuse")
 
     st.success(
         "A greywater monitoring and assessment tool "
         "designed for water inspectors and monitoring personnel."
-        )
+    )
 
     st.write("""
     Welcome to the Greywater Management Dashboard!
@@ -70,7 +70,6 @@ if page == "Home":
     """)
 
     st.divider()
-
     st.header("Our Project Objectives")
 
     col1, col2, col3 = st.columns(3)
@@ -94,7 +93,6 @@ if page == "Home":
         )
 
     st.divider()
-
     st.header("How the System Works")
 
     st.markdown("""
@@ -110,27 +108,17 @@ if page == "Home":
     """)
 
     st.divider()
-
     st.caption(
         "Greywater Management System | Machine Learning "
         "Based Water Quality Analysis"
     )
 
-
 # ---------------- INPUT ----------------
-
 elif page == "Water Quality Input":
-
     st.title("Water Quality Input")
-    st.write("Enter sample information.")
-
-    st.info(
-        "The final measurement fields will be added after "
-        "the ML team confirms the selected model features and units."
-    )
+    st.write("Enter sample information and available laboratory measurements.")
 
     with st.form("water_quality_form"):
-
         sample_id = st.text_input(
             "Sample ID",
             placeholder="GW-001",
@@ -148,87 +136,148 @@ elif page == "Water Quality Input":
             ]
         )
 
-        submitted = st.form_submit_button(
-            "Submit Sample"
+        st.divider()
+        st.subheader("Water Quality Measurements")
+        st.caption(
+            "Enter available laboratory measurements. "
+            "Leave unavailable measurements blank."
         )
 
+        measurement_fields = [
+            ("pH", "ph"),
+            ("Electrical Conductivity (µS/cm)", "conductivity_us_cm"),
+            ("Turbidity (FNU)", "turbidity_fnu"),
+            ("Total Suspended Solids (mg/L)", "tss_mg_l"),
+            ("Total Nitrogen (mg/L)", "tn_mg_l"),
+            ("Ammoniacal Nitrogen (mg/L)", "nh4_4_mg_l"),
+            ("Nitrate Nitrogen (mg/L)", "no23_n_mg_l"),
+            ("Total Phosphorus (mg/L)", "tp_mg_l"),
+            ("DISP (mg/L)", "disp_mg_l"),
+            ("BOD7 (mg/L)", "bod7_mg_l"),
+            ("COD (mg/L)", "cod_mg_l"),
+            ("TOC (mg/L)", "toc_mg_l"),
+            ("DOC (mg/L)", "doc_mg_l"),
+            ("Sodium (mg/L)", "na_mg_l"),
+            ("Chloride (mg/L)", "cl_mg_l"),
+            ("Surfactants (mg/L)", "surfactants_mg_l"),
+            ("E. coli (CFU/100 mL)", "e_coli_cfu_100_ml"),
+            ("Enterococci (CFU/100 mL)", "enterococci_cfu_100_ml")
+        ]
+
+        measurements = {}
+        for label, field in measurement_fields:
+            measurements[field] = st.text_input(
+                label,
+                placeholder="Enter measurement or leave blank",
+                key=f"input_{field}"
+            )
+
+        submitted = st.form_submit_button("Submit Sample")
+
     if submitted:
-        if not sample_id.strip():
+        clean_sample_id = sample_id.strip()
+
+        if not clean_sample_id:
             st.error("Please enter a Sample ID.")
-
-        elif not re.fullmatch(r"GW-\d{3}", sample_id.strip()):
+        elif not re.fullmatch(r"GW-\d{3}", clean_sample_id):
             st.error("Invalid Sample ID. Use the format GW-001.")
-
         elif water_source == "Select source":
             st.error("Please select a Water Source.")
-
         else:
-            st.session_state["sample_id"] = sample_id.strip()
+            # Convert empty measurement fields to None.
+            sample = {
+                field: value.strip() if value.strip() else None
+                for field, value in measurements.items()
+            }
+
+            # Clear old results before processing this new sample.
+            st.session_state.pop("prediction_results", None)
+            st.session_state["sample_id"] = clean_sample_id
             st.session_state["water_source"] = water_source
+            st.session_state["sample_measurements"] = sample
 
-            st.success("Sample information submitted successfully!")
-
-            st.write("**Sample ID:**", sample_id)
-            st.write("**Water Source:**", water_source)
-
-    st.warning(
-        "Final water-quality parameters are awaiting model confirmation."
-    )
-
+            try:
+                results = predict_greywater(sample)
+                st.session_state["prediction_results"] = results
+                st.success("Sample submitted and screening results generated.")
+                st.write("**Sample ID:**", clean_sample_id)
+                st.write("**Water Source:**", water_source)
+            except Exception as error:
+                st.error(f"Prediction could not be generated: {error}")
+                st.info(
+                    "The sample information was saved in this session, "
+                    "but no prediction results are available."
+                )
 
 # ---------------- PREDICTIONS ----------------
-
 elif page == "Predictions":
-
     st.title("Machine Learning Predictions")
     st.write(
-        "View the predicted water quality and possible reuse "
-        "applications of your greywater sample."
+        "View the model classification and rule-based screening results "
+        "for the submitted greywater sample."
     )
-
     st.divider()
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.subheader("💧 Water Quality Category")
-        st.info("⏳ Awaiting ML model integration")
-        st.markdown("**Expected output:**")
-        st.write("Water quality classification")
-
-    with col2:
-        st.subheader("♻️ Reuse Suitability")
-        st.info("⏳ Awaiting ML model integration")
-        st.markdown("**Expected output:**")
-        st.write("Recommended reuse suitability")
+    results = st.session_state.get("prediction_results")
 
     if "sample_id" in st.session_state:
         st.subheader("Current Sample")
         st.write("**Sample ID:**", st.session_state["sample_id"])
         st.write("**Water Source:**", st.session_state["water_source"])
     else:
-        st.info("No sample has been submitted yet.")
+        st.info("No sample has been submitted yet. Go to Water Quality Input first.")
 
-    st.divider()
+    if results:
+        col1, col2 = st.columns(2)
 
-    st.subheader("Prediction Information")
+        with col1:
+            st.subheader("💧 Water Quality Category")
+            st.markdown("**ML Model Classification — Irrigation E. coli Screen**")
 
-    st.write(
-        "Once the trained ML model is connected, this page "
-        "will display predictions based on the submitted "
-        "water-quality measurements."
-    )
+            irrigation_result = str(results.get("irrigation_screen", "Not available"))
+            st.write(irrigation_result.replace("_", " "))
 
-    st.warning(
-        "ML predictions are estimates, not a guarantee of safe reuse. "
-        "Applicable standards and laboratory testing must also be considered."
-    )
+            st.caption("The trained model uses the E. coli measurement only.")
+            st.write(results.get("irrigation_scope", "Model scope information is unavailable."))
 
+        with col2:
+            st.subheader("♻️ Reuse Suitability")
 
+            st.markdown("**Toilet Flushing — Rule-based Screen**")
+            toilet_result = str(results.get("toilet_flushing_screen", "Not available"))
+            st.write(toilet_result.replace("_", " "))
+
+            failed_parameters = results.get("toilet_screen_failed_parameters", [])
+            if failed_parameters:
+                st.write("Failed checks:", ", ".join(failed_parameters))
+
+            st.markdown("**Laundry Reuse — Rule-based Screen**")
+            laundry_result = str(results.get("laundry_reuse_screen", "Not available"))
+            st.write(laundry_result.replace("_", " "))
+
+            st.markdown("**Drinking Water Screen**")
+            drinking_result = str(results.get("drinking_water_screen", "Not available"))
+            st.write(drinking_result.replace("_", " "))
+            st.warning(results.get(
+                "drinking_water_message",
+                "This screening result does not establish that water is safe to drink."
+            ))
+
+        st.divider()
+        st.warning(
+            "These are screening outputs, not approvals for reuse or proof of safety. "
+            "The irrigation model checks E. coli only; other required parameters "
+            "and applicable standards must be assessed separately."
+        )
+    else:
+        st.info(
+            "No prediction results are available yet. Submit a valid sample "
+            "on the Water Quality Input page. An E. coli measurement is needed "
+            "for the model to produce an irrigation classification."
+        )
 
 # ---------------- ANALYTICS ----------------
 elif page == "Analytics":
-
     st.title("📊 Water Quality Analytics")
     st.write("Explore the greywater dataset.")
 
@@ -237,7 +286,6 @@ elif page == "Analytics":
             "Dataset not found. Check that "
             "greywater_ml_features.csv is in the repository root."
         )
-
     else:
         st.success("Dataset loaded successfully!")
 
@@ -246,17 +294,11 @@ elif page == "Analytics":
         numeric_columns = df.select_dtypes(include="number").columns.tolist()
 
         col1, col2, col3 = st.columns(3)
-
         col1.metric("Total Records", total_rows)
         col2.metric("Total Parameters", total_columns)
         col3.metric("Numerical Parameters", len(numeric_columns))
 
         st.divider()
-
-        
-
-        st.divider()
-
         st.subheader("Missing Values")
         missing = df.isnull().sum()
         missing = missing[missing > 0]
@@ -267,7 +309,6 @@ elif page == "Analytics":
             st.bar_chart(missing)
 
         st.divider()
-
         st.subheader("Parameter Distribution")
 
         if numeric_columns:
@@ -298,15 +339,12 @@ elif page == "Analytics":
                 )
             else:
                 st.warning("No numerical values available for this parameter.")
-
         else:
             st.warning("No numerical columns were found in the dataset.")
 
 # ---------------- ABOUT ----------------
 elif page == "About":
-
     st.title("About the Project")
-
     st.subheader("Greywater Management System")
 
     st.write("""
@@ -318,7 +356,6 @@ elif page == "About":
     """)
 
     st.subheader("Project Objectives")
-
     st.markdown("""
     - Monitor greywater quality.
     - Classify water quality using machine learning.
