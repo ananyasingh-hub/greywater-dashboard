@@ -398,7 +398,7 @@ else:
         "applicable standards must be assessed separately."
     )
 
-    else:
+     else:
         st.info(
             "No prediction results are available yet. "
             "Submit a sample on the Water Quality Input page first."
