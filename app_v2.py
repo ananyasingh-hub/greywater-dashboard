@@ -267,49 +267,57 @@ elif page == "Predictions":
             )
 
         # Toilet flushing result
-        if "fails" in toilet.lower():
-            toilet_status = "DOES NOT PASS"
-            toilet_color = "error"
-            toilet_message = (
-                "The sample does not pass one or more measured "
-                "toilet-flushing screening checks."
-            )
-        else:
-            toilet_status = "NOT ASSESSABLE"
-            toilet_color = "warning"
-            toilet_message = (
-                "Required measurements and toilet-specific "
-                "validation are still missing."
-            )
+toilet_failed = results.get(
+    "toilet_screen_failed_parameters", []
+)
+toilet_missing = results.get(
+    "toilet_screen_missing_parameters", []
+)
 
-        toilet_failed = results.get(
-            "toilet_screen_failed_parameters", []
-        )
-
+if toilet_failed:
+    toilet_status = "DOES NOT PASS"
+    toilet_color = "error"
+    toilet_message = (
+        "Failed checks: "
+        + ", ".join(toilet_failed).replace("_", " ")
+        + "."
+    )
+else:
+    toilet_status = "NOT ASSESSABLE"
+    toilet_color = "warning"
+    toilet_message = (
+        "No measured limits have failed, but required "
+        "measurements and toilet-specific validation are missing."
+    )
         # Laundry result
-        if "fails" in laundry.lower():
-            laundry_status = "DOES NOT PASS"
-            laundry_color = "error"
-            laundry_message = (
-                "The sample does not pass one or more available "
-                "laundry screening checks."
-            )
-        elif "not_assessable" in laundry.lower():
-            laundry_status = "NOT ASSESSABLE"
-            laundry_color = "warning"
-            laundry_message = (
-                "Some required measurements are missing."
-            )
-        else:
-            laundry_status = "PASS"
-            laundry_color = "success"
-            laundry_message = (
-                "Passes the available laundry screening values only. "
-                "Full suitability is not confirmed because treatment, "
-                "testing method, approval and local requirements "
-                "were not verified."
-            )
+laundry_failed = results.get(
+    "laundry_screen_failed_parameters", []
+)
 
+if laundry_failed:
+    laundry_status = "DOES NOT PASS"
+    laundry_color = "error"
+    laundry_message = (
+        "The following laundry screening checks failed: "
+        + ", ".join(laundry_failed).replace("_", " ")
+        + "."
+    )
+elif "not_assessable" in laundry.lower():
+    laundry_status = "NOT ASSESSABLE"
+    laundry_color = "warning"
+    laundry_message = (
+        "Required measurements are missing. "
+        "Laundry screening cannot be completed."
+    )
+else:
+    laundry_status = "PASSES AVAILABLE CHECKS"
+    laundry_color = "success"
+    laundry_message = (
+        "The available laundry screening values are within "
+        "the specified limits. Full suitability is not confirmed "
+        "because treatment, testing method, approval and local "
+        "requirements were not verified."
+    )
         # Drinking water result
         if "fails" in drinking.lower():
             drinking_status = "DOES NOT PASS"
