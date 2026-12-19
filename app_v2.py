@@ -267,127 +267,123 @@ elif page == "Predictions":
             )
 
         # Toilet flushing result
-toilet_failed = results.get(
-    "toilet_screen_failed_parameters", []
-)
-toilet_missing = results.get(
-    "toilet_screen_missing_parameters", []
-)
-
-if toilet_failed:
-    toilet_status = "DOES NOT PASS"
-    toilet_color = "error"
-    toilet_message = (
-        "Failed checks: "
-        + ", ".join(toilet_failed).replace("_", " ")
-        + "."
-    )
-else:
-    toilet_status = "NOT ASSESSABLE"
-    toilet_color = "warning"
-    toilet_message = (
-        "No measured limits have failed, but required "
-        "measurements and toilet-specific validation are missing."
-    )
-        # Laundry result
-laundry_failed = results.get(
-    "laundry_screen_failed_parameters", []
-)
-
-if laundry_failed:
-    laundry_status = "DOES NOT PASS"
-    laundry_color = "error"
-    laundry_message = (
-        "The following laundry screening checks failed: "
-        + ", ".join(laundry_failed).replace("_", " ")
-        + "."
-    )
-elif "not_assessable" in laundry.lower():
-    laundry_status = "NOT ASSESSABLE"
-    laundry_color = "warning"
-    laundry_message = (
-        "Required measurements are missing. "
-        "Laundry screening cannot be completed."
-    )
-else:
-    laundry_status = "PASSES AVAILABLE CHECKS"
-    laundry_color = "success"
-    laundry_message = (
-        "The available laundry screening values are within "
-        "the specified limits. Full suitability is not confirmed "
-        "because treatment, testing method, approval and local "
-        "requirements were not verified."
-    )
-    # Drinking water result
-    if "fails" in drinking.lower():
-        drinking_status = "DOES NOT PASS"
-        drinking_color = "error"
-        drinking_message = (
-            "E. coli was detected. The sample fails the "
-            "drinking-water E. coli screening."
+        toilet_failed = results.get(
+            "toilet_screen_failed_parameters", []
         )
-    else:
-        drinking_status = "NOT ASSESSABLE"
-        drinking_color = "warning"
-        drinking_message = (
-            "The full drinking-water assessment is incomplete. "
-            "Do not treat this sample as safe to drink."
-        )
-
-    def result_card(title, status, message, color):
-        with st.container(border=True):
-            if color == "success":
-                st.success(status)
-            elif color == "error":
-                st.error(status)
-            else:
-                st.warning(status)
-
-            st.subheader(title)
-            st.write(message)
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        result_card(
-            "Irrigation",
-            irrigation_status,
-            irrigation_message,
-            irrigation_color
-        )
-
-    with col2:
-        result_card(
-            "Toilet flushing",
-            toilet_status,
-            toilet_message,
-            toilet_color
-        )
-
-    col3, col4 = st.columns(2)
-
-    with col3:
-        result_card(
-            "Laundry",
-            laundry_status,
-            laundry_message,
-            laundry_color
-        )
-
-    with col4:
-        result_card(
-            "Drinking water",
-            drinking_status,
-            drinking_message,
-            drinking_color
+        toilet_missing = results.get(
+            "toilet_screen_missing_parameters", []
         )
 
         if toilet_failed:
-            st.caption(
-                "Toilet flushing failed checks: "
+            toilet_status = "DOES NOT PASS"
+            toilet_color = "error"
+            toilet_message = (
+                "Failed checks: "
                 + ", ".join(toilet_failed).replace("_", " ")
                 + "."
+            )
+        else:
+            toilet_status = "NOT ASSESSABLE"
+            toilet_color = "warning"
+            toilet_message = (
+                "No measured limits have failed, but required "
+                "measurements and toilet-specific validation are missing."
+            )
+
+        # Laundry result
+        laundry_failed = results.get(
+            "laundry_screen_failed_parameters", []
         )
+
+        if laundry_failed:
+            laundry_status = "DOES NOT PASS"
+            laundry_color = "error"
+            laundry_message = (
+                "The following laundry screening checks failed: "
+                + ", ".join(laundry_failed).replace("_", " ")
+                + "."
+            )
+        elif "not_assessable" in laundry.lower():
+            laundry_status = "NOT ASSESSABLE"
+            laundry_color = "warning"
+            laundry_message = (
+                "Required measurements are missing. "
+                "Laundry screening cannot be completed."
+            )
+        else:
+            laundry_status = "PASSES AVAILABLE CHECKS"
+            laundry_color = "success"
+            laundry_message = (
+                "The available laundry screening values are within "
+                "the specified limits. Full suitability is not confirmed "
+                "because treatment, testing method, approval and local "
+                "requirements were not verified."
+            )
+
+        # Drinking water result
+        if "fails" in drinking.lower():
+            drinking_status = "DOES NOT PASS"
+            drinking_color = "error"
+            drinking_message = (
+                "E. coli was detected. The sample fails the "
+                "drinking-water E. coli screening."
+            )
+        else:
+            drinking_status = "NOT ASSESSABLE"
+            drinking_color = "warning"
+            drinking_message = (
+                "The full drinking-water assessment is incomplete. "
+                "Do not treat this sample as safe to drink."
+            )
+
+        # Result card design
+        def result_card(title, status, message, color):
+            with st.container(border=True):
+                if color == "success":
+                    st.success(status)
+                elif color == "error":
+                    st.error(status)
+                else:
+                    st.warning(status)
+
+                st.subheader(title)
+                st.write(message)
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            result_card(
+                "Irrigation",
+                irrigation_status,
+                irrigation_message,
+                irrigation_color
+            )
+
+        with col2:
+            result_card(
+                "Toilet flushing",
+                toilet_status,
+                toilet_message,
+                toilet_color
+            )
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+            result_card(
+                "Laundry",
+                laundry_status,
+                laundry_message,
+                laundry_color
+            )
+
+        with col4:
+            result_card(
+                "Drinking water",
+                drinking_status,
+                drinking_message,
+                drinking_color
+            )
 
         st.divider()
 
