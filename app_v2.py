@@ -318,85 +318,85 @@ else:
         "because treatment, testing method, approval and local "
         "requirements were not verified."
     )
-        # Drinking water result
-        if "fails" in drinking.lower():
-            drinking_status = "DOES NOT PASS"
-            drinking_color = "error"
-            drinking_message = (
-                "E. coli was detected. The sample fails the "
-                "drinking-water E. coli screening."
-            )
-        else:
-            drinking_status = "NOT ASSESSABLE"
-            drinking_color = "warning"
-            drinking_message = (
-                "The full drinking-water assessment is incomplete. "
-                "Do not treat this sample as safe to drink."
-            )
-
-        def result_card(title, status, message, color):
-            with st.container(border=True):
-                if color == "success":
-                    st.success(status)
-                elif color == "error":
-                    st.error(status)
-                else:
-                    st.warning(status)
-
-                st.subheader(title)
-                st.write(message)
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            result_card(
-                "Irrigation",
-                irrigation_status,
-                irrigation_message,
-                irrigation_color
-            )
-
-        with col2:
-            result_card(
-                "Toilet flushing",
-                toilet_status,
-                toilet_message,
-                toilet_color
-            )
-
-        col3, col4 = st.columns(2)
-
-        with col3:
-            result_card(
-                "Laundry",
-                laundry_status,
-                laundry_message,
-                laundry_color
-            )
-
-        with col4:
-            result_card(
-                "Drinking water",
-                drinking_status,
-                drinking_message,
-                drinking_color
-            )
-
-        if toilet_failed:
-            st.caption(
-                "Toilet flushing failed checks: "
-                + ", ".join(toilet_failed).replace("_", " ")
-                + "."
-            )
-
-        st.divider()
-
-        st.warning(
-            "These are preliminary screening results, not approvals "
-            "for reuse or proof of safety. The irrigation ML model "
-            "checks E. coli only. Other required parameters and "
-            "applicable standards must be assessed separately."
+    # Drinking water result
+    if "fails" in drinking.lower():
+        drinking_status = "DOES NOT PASS"
+        drinking_color = "error"
+        drinking_message = (
+            "E. coli was detected. The sample fails the "
+            "drinking-water E. coli screening."
         )
+    else:
+        drinking_status = "NOT ASSESSABLE"
+        drinking_color = "warning"
+        drinking_message = (
+            "The full drinking-water assessment is incomplete. "
+            "Do not treat this sample as safe to drink."
+        )
+
+    def result_card(title, status, message, color):
+        with st.container(border=True):
+            if color == "success":
+                st.success(status)
+            elif color == "error":
+                st.error(status)
+            else:
+                st.warning(status)
+
+            st.subheader(title)
+            st.write(message)
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        result_card(
+            "Irrigation",
+            irrigation_status,
+            irrigation_message,
+            irrigation_color
+        )
+
+    with col2:
+        result_card(
+            "Toilet flushing",
+            toilet_status,
+            toilet_message,
+            toilet_color
+        )
+
+    col3, col4 = st.columns(2)
+
+    with col3:
+        result_card(
+            "Laundry",
+            laundry_status,
+            laundry_message,
+            laundry_color
+        )
+
+    with col4:
+        result_card(
+            "Drinking water",
+            drinking_status,
+            drinking_message,
+            drinking_color
+        )
+
+    if toilet_failed:
+        st.caption(
+            "Toilet flushing failed checks: "
+            + ", ".join(toilet_failed).replace("_", " ")
+            + "."
+        )
+
+    st.divider()
+
+    st.warning(
+        "These are preliminary screening results, not approvals "
+        "for reuse or proof of safety. The irrigation ML model "
+        "checks E. coli only. Other required parameters and "
+        "applicable standards must be assessed separately."
+    )
 
     else:
         st.info(
