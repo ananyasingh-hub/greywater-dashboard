@@ -382,27 +382,27 @@ else:
             drinking_color
         )
 
-    if toilet_failed:
-        st.caption(
-            "Toilet flushing failed checks: "
-            + ", ".join(toilet_failed).replace("_", " ")
-            + "."
+            if toilet_failed:
+            st.caption(
+                "Toilet flushing failed checks: "
+                + ", ".join(toilet_failed).replace("_", " ")
+                + "."
+            )
+
+        st.divider()
+
+        st.warning(
+            "These are preliminary screening results, not approvals "
+            "for reuse or proof of safety. The irrigation ML model "
+            "checks E. coli only. Other required parameters and "
+            "applicable standards must be assessed separately."
         )
 
-    st.divider()
-
-    st.warning(
-        "These are preliminary screening results, not approvals "
-        "for reuse or proof of safety. The irrigation ML model "
-        "checks E. coli only. Other required parameters and "
-        "applicable standards must be assessed separately."
-    )
-
     else:
-    st.info(
-        "No prediction results are available yet. "
-        "Submit a sample on the Water Quality Input page first."
-    )
+        st.info(
+            "No prediction results are available yet. "
+            "Submit a sample on the Water Quality Input page first."
+        )
 
 # ---------------- ANALYTICS ----------------
 elif page == "Analytics":
