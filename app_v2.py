@@ -210,70 +210,190 @@ elif page == "Water Quality Input":
                 )
 
 # ---------------- PREDICTIONS ----------------
+
 elif page == "Predictions":
-    st.title("Machine Learning Predictions")
+    st.title("Predictions")
     st.write(
-        "View the model classification and rule-based screening results "
-        "for the submitted greywater sample."
+        "Four separate outputs are shown for the most recently "
+        "submitted sample."
     )
+
     st.divider()
 
     results = st.session_state.get("prediction_results")
 
     if "sample_id" in st.session_state:
-        st.subheader("Current Sample")
-        st.write("**Sample ID:**", st.session_state["sample_id"])
-        st.write("**Water Source:**", st.session_state["water_source"])
-    else:
-        st.info("No sample has been submitted yet. Go to Water Quality Input first.")
+        st.subheader("Reuse screening results")
+        st.caption(
+            f"Sample: {st.session_state['sample_id']} · "
+            f"Source: {st.session_state.get('water_source', 'Not available')}"
+        )
 
     if results:
+        irrigation = str(results.get("irrigation_screen", ""))
+        toilet = str(results.get("toilet_flushing_screen", ""))
+        laundry = str(results.get("laundry_reuse_screen", ""))
+        drinking = str(results.get("drinking_water_screen", ""))
+
+        # Irrigation result
+        if "not_assessable" in irrigation.lower():
+            irrigation_status = "NOT ASSESSABLE"
+            irrigation_color = "warning"
+            irrigation_message = (
+                "The E. coli measurement is missing. "
+                "An irrigation screening result cannot be generated."
+            )
+        elif "unrestricted" in irrigation.lower():
+            irrigation_status = "PASS"
+            irrigation_color = "success"
+            irrigation_message = (
+                "Passes the model's E. coli screening value for "
+                "unrestricted irrigation. Other irrigation safety "
+                "factors were not assessed."
+            )
+        elif "restricted" in irrigation.lower():
+            irrigation_status = "DOES NOT PASS"
+            irrigation_color = "error"
+            irrigation_message = (
+                "The sample does not meet the model's unrestricted "
+                "irrigation screening criterion."
+            )
+        else:
+            irrigation_status = "REVIEW"
+            irrigation_color = "warning"
+            irrigation_message = (
+                f"Model result: {irrigation.replace('_', ' ')}. "
+                "Further interpretation is required."
+            )
+
+        # Toilet flushing result
+        if "fails" in toilet.lower():
+            toilet_status = "DOES NOT PASS"
+            toilet_color = "error"
+            toilet_message = (
+                "The sample does not pass one or more measured "
+                "toilet-flushing screening checks."
+            )
+        else:
+            toilet_status = "NOT ASSESSABLE"
+            toilet_color = "warning"
+            toilet_message = (
+                "Required measurements and toilet-specific "
+                "validation are still missing."
+            )
+
+        toilet_failed = results.get(
+            "toilet_screen_failed_parameters", []
+        )
+
+        # Laundry result
+        if "fails" in laundry.lower():
+            laundry_status = "DOES NOT PASS"
+            laundry_color = "error"
+            laundry_message = (
+                "The sample does not pass one or more available "
+                "laundry screening checks."
+            )
+        elif "not_assessable" in laundry.lower():
+            laundry_status = "NOT ASSESSABLE"
+            laundry_color = "warning"
+            laundry_message = (
+                "Some required measurements are missing."
+            )
+        else:
+            laundry_status = "PASS"
+            laundry_color = "success"
+            laundry_message = (
+                "Passes the available laundry screening values only. "
+                "Full suitability is not confirmed because treatment, "
+                "testing method, approval and local requirements "
+                "were not verified."
+            )
+
+        # Drinking water result
+        if "fails" in drinking.lower():
+            drinking_status = "DOES NOT PASS"
+            drinking_color = "error"
+            drinking_message = (
+                "E. coli was detected. The sample fails the "
+                "drinking-water E. coli screening."
+            )
+        else:
+            drinking_status = "NOT ASSESSABLE"
+            drinking_color = "warning"
+            drinking_message = (
+                "The full drinking-water assessment is incomplete. "
+                "Do not treat this sample as safe to drink."
+            )
+
+        def result_card(title, status, message, color):
+            with st.container(border=True):
+                if color == "success":
+                    st.success(status)
+                elif color == "error":
+                    st.error(status)
+                else:
+                    st.warning(status)
+
+                st.subheader(title)
+                st.write(message)
+
         col1, col2 = st.columns(2)
 
         with col1:
-            st.subheader("💧 Water Quality Category")
-            st.markdown("**ML Model Classification — Irrigation E. coli Screen**")
-
-            irrigation_result = str(results.get("irrigation_screen", "Not available"))
-            st.write(irrigation_result.replace("_", " "))
-
-            st.caption("The trained model uses the E. coli measurement only.")
-            st.write(results.get("irrigation_scope", "Model scope information is unavailable."))
+            result_card(
+                "Irrigation",
+                irrigation_status,
+                irrigation_message,
+                irrigation_color
+            )
 
         with col2:
-            st.subheader("♻️ Reuse Suitability")
+            result_card(
+                "Toilet flushing",
+                toilet_status,
+                toilet_message,
+                toilet_color
+            )
 
-            st.markdown("**Toilet Flushing — Rule-based Screen**")
-            toilet_result = str(results.get("toilet_flushing_screen", "Not available"))
-            st.write(toilet_result.replace("_", " "))
+        col3, col4 = st.columns(2)
 
-            failed_parameters = results.get("toilet_screen_failed_parameters", [])
-            if failed_parameters:
-                st.write("Failed checks:", ", ".join(failed_parameters))
+        with col3:
+            result_card(
+                "Laundry",
+                laundry_status,
+                laundry_message,
+                laundry_color
+            )
 
-            st.markdown("**Laundry Reuse — Rule-based Screen**")
-            laundry_result = str(results.get("laundry_reuse_screen", "Not available"))
-            st.write(laundry_result.replace("_", " "))
+        with col4:
+            result_card(
+                "Drinking water",
+                drinking_status,
+                drinking_message,
+                drinking_color
+            )
 
-            st.markdown("**Drinking Water Screen**")
-            drinking_result = str(results.get("drinking_water_screen", "Not available"))
-            st.write(drinking_result.replace("_", " "))
-            st.warning(results.get(
-                "drinking_water_message",
-                "This screening result does not establish that water is safe to drink."
-            ))
+        if toilet_failed:
+            st.caption(
+                "Toilet flushing failed checks: "
+                + ", ".join(toilet_failed).replace("_", " ")
+                + "."
+            )
 
         st.divider()
+
         st.warning(
-            "These are screening outputs, not approvals for reuse or proof of safety. "
-            "The irrigation model checks E. coli only; other required parameters "
-            "and applicable standards must be assessed separately."
+            "These are preliminary screening results, not approvals "
+            "for reuse or proof of safety. The irrigation ML model "
+            "checks E. coli only. Other required parameters and "
+            "applicable standards must be assessed separately."
         )
+
     else:
         st.info(
-            "No prediction results are available yet. Submit a valid sample "
-            "on the Water Quality Input page. An E. coli measurement is needed "
-            "for the model to produce an irrigation classification."
+            "No prediction results are available yet. "
+            "Submit a sample on the Water Quality Input page first."
         )
 
 # ---------------- ANALYTICS ----------------
