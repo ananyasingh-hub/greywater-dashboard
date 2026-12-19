@@ -78,7 +78,7 @@ def predict_greywater(sample):
     if ecoli is None:
         toilet_missing.append("e_coli_cfu_100_ml")
     elif ecoli > 0:
-        failed.append("E_coli_not_detected")
+        failed.append("E_coli_detected")
     toilet_status = (
         "Fails_one_or_more_measured_nonpotable_screen_limits" if failed else
         "Not_assessable_missing_required_limits_and_toilet_specific_validation"
