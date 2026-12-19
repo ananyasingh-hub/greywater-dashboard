@@ -398,11 +398,11 @@ else:
         "applicable standards must be assessed separately."
     )
 
-     else:
-        st.info(
-            "No prediction results are available yet. "
-            "Submit a sample on the Water Quality Input page first."
-        )
+   else:
+    st.info(
+        "No prediction results are available yet. "
+        "Submit a sample on the Water Quality Input page first."
+    )
 
 # ---------------- ANALYTICS ----------------
 elif page == "Analytics":
