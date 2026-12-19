@@ -383,10 +383,10 @@ else:
         )
 
         if toilet_failed:
-        st.caption(
-            "Toilet flushing failed checks: "
-            + ", ".join(toilet_failed).replace("_", " ")
-            + "."
+            st.caption(
+                "Toilet flushing failed checks: "
+                + ", ".join(toilet_failed).replace("_", " ")
+                + "."
         )
 
         st.divider()
